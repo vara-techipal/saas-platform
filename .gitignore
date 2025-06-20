@@ -11,3 +11,4 @@ frontend/build/
 infra/.terraform/
 *.tfstate
 *.tfstate.*
+infra/terraform.auto.tfvars
