@@ -10,6 +10,10 @@ class SignupIn(BaseModel):
     password: str
     display_name: str
 
+class SigninIn(BaseModel):
+    email: str
+    password: str
+
 @router.post("/signup")
 async def signup(data: SignupIn):
     async with httpx.AsyncClient() as client:
@@ -53,3 +57,39 @@ async def signup(data: SignupIn):
         )
         r4.raise_for_status()
         return r4.json()   # contains id_token, access_token, refresh_token
+
+
+@router.post("/signin")
+async def signin(data: SigninIn):
+    async with httpx.AsyncClient() as client:
+        # 1) Initiate signin (username hint)
+        r1 = await client.post(
+            f"{BASE}/oauth2/v2.0/initiate",
+            data={"client_id": CLIENT_ID, "login_hint": data.email}
+        )
+        r1.raise_for_status()
+        cont_token = r1.json()["continuationToken"]
+
+        # 2) Challenge with password
+        r2 = await client.post(
+            f"{BASE}/oauth2/v2.0/challenge",
+            data={
+              "continuationToken": cont_token,
+              "challenge_type": "password",
+              "response": data.password
+            }
+        )
+        r2.raise_for_status()
+        cont_token = r2.json()["continuationToken"]
+
+        # 3) Exchange for tokens
+        r3 = await client.post(
+            f"{BASE}/oauth2/v2.0/token",
+            data={
+              "grant_type": "continuation_token",
+              "client_id": CLIENT_ID,
+              "continuationToken": cont_token
+            }
+        )
+        r3.raise_for_status()
+        return r3.json()
